@@ -1,23 +1,28 @@
 {
+  # docs: https://devenv.sh/guides/using-with-flakes/#the-flakenix-file
+
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.05"; # or use /nixos-unstable to get latest packages, but maybe less caching
-    systems.url = "github:nix-systems/default"; # (i) allows overriding systems easily, see https://github.com/nix-systems/nix-systems#consumer-usage
+    nixpkgs.url = "github:cachix/devenv-nixpkgs/rolling"; # (i) https://devenv.sh/blog/2024/03/20/devenv-10-rewrite-in-rust/#testing-infrastructure
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     devenv.url = "github:cachix/devenv";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    systems.url = "github:nix-systems/default"; # (i) allows overriding systems easily, see https://github.com/nix-systems/nix-systems#consumer-usage
   };
 
-  outputs = { self, nixpkgs, devenv, systems, flake-parts, ... } @ inputs: (
+  outputs = { self, nixpkgs, nixpkgs-unstable, devenv, systems, flake-parts, ... } @ inputs: (
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = (import systems);
       imports = [
         inputs.devenv.flakeModule
       ];
-      perSystem = { config, self', inputs', pkgs, system, ... }: # perSystem docs: https://flake.parts/module-arguments.html#persystem-module-parameters
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        {
-          devenv.shells.default = (import ./devenv.nix { inherit pkgs inputs; });
+      # perSystem docs: https://flake.parts/module-arguments.html#persystem-module-parameters
+      perSystem = { config, self', inputs', pkgs, system, ... }: {
+
+        devenv.shells.default = {
+          imports = [ ./devenv.nix ];
         };
+
+      };
     }
   );
 
